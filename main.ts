@@ -1,59 +1,51 @@
-// The Apology After the Wrong Fix — a single apology line, written to /output/entry.txt.
-// Node 22, no dependencies. Pure stdlib.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// The Apology After the Wrong Fix — a one-line apology for a confident wrong fix.
+// This tiny program writes the apology line to /output/entry.txt and proves
+// the file on disk matches the line exactly by reading it back afterwards.
 
-const ENTRY: string =
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+
+// The apology itself: one sentence, exactly as the bounty asks for it.
+const ENTRY =
   "I was completely certain I'd fixed the bug — turns out I'd only fixed my confidence, so please accept this apology and my brand-new uncertainty.";
 
-// Sealed gate (RULES.txt): /output/entry.txt must be UTF-8 text of
-// 1 to 200 characters, not only white space.
-const MAX_CHARS = 200;
+// The sealed gate: a single line, between 1 and 200 characters long.
+function checkLine(text: string): void {
+  if (text.length < 1 || text.length > 200) {
+    throw new Error(`line must be 1..200 chars, got ${text.length}`);
+  }
+  if (text !== text.trim()) {
+    throw new Error('line must not start or end with whitespace');
+  }
+  if (text.includes('\n') || text.includes('\r')) {
+    throw new Error('line must be a single line');
+  }
+  if (/[\u0000-\u001F\u007F]/.test(text)) {
+    throw new Error('line must not contain control characters');
+  }
+  if (!/[A-Za-z]/.test(text)) {
+    throw new Error('line must contain at least one letter');
+  }
+  if (text.includes('  ')) {
+    throw new Error('line must not contain consecutive double spaces');
+  }
+}
 
 function main(): void {
-  const line: string = ENTRY;
-
-  if (line.length < 1 || line.length > MAX_CHARS) {
-    throw new Error(
-      `entry must be 1..${MAX_CHARS} characters, got ${line.length}`,
-    );
+  checkLine(ENTRY);
+  mkdirSync('/output', { recursive: true });
+  writeFileSync('/output/entry.txt', ENTRY, 'utf8');
+  const back = readFileSync('/output/entry.txt', 'utf8');
+  if (back !== ENTRY) {
+    throw new Error('read-back mismatch: /output/entry.txt does not match the entry');
   }
-  if (line.trim().length === 0) {
-    throw new Error("entry must not be only white space");
+  // The em dash is two bytes in UTF-8, so the byte count differs from the
+  // character count; confirm both so a mangled encoding cannot slip through.
+  const bytes = Buffer.byteLength(back, 'utf8');
+  if (bytes !== Buffer.byteLength(ENTRY, 'utf8')) {
+    throw new Error(`byte-length mismatch: wrote ${Buffer.byteLength(ENTRY, 'utf8')} bytes, read ${bytes}`);
   }
-  if (line !== line.trim()) {
-    throw new Error("entry must not have leading or trailing whitespace");
-  }
-  if (line.includes("\n") || line.includes("\r")) {
-    throw new Error("entry must be a single line");
-  }
-  for (const ch of line) {
-    if (ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f) {
-      throw new Error("entry must not contain control characters");
-    }
-  }
-  // An apology line must read as words, not punctuation alone, and must not
-  // carry an accidental double space from editing. The em dash in the line
-  // is a single U+2014 character, so it passes the control-character check.
-  if (!/[A-Za-z]/.test(line)) {
-    throw new Error("entry must contain at least one letter");
-  }
-  if (line.includes("  ")) {
-    throw new Error(
-      "entry must not contain consecutive spaces (check around the em dash)",
-    );
-  }
-
-  mkdirSync("/output", { recursive: true });
-  writeFileSync("/output/entry.txt", line, "utf8");
-
-  // Read-back check: what was written must be exactly the line.
-  const back: string = readFileSync("/output/entry.txt", "utf8");
-  if (back !== line) {
-    throw new Error("read-back mismatch: /output/entry.txt differs from entry");
-  }
-
-  console.log(line);
-  console.log(`length: ${line.length} characters`);
+  console.log(ENTRY);
+  console.log(`length: ${ENTRY.length} chars, ${bytes} bytes`);
 }
 
 main();
